@@ -1,0 +1,104 @@
+Labmem@IBM5100:~/桌面$ cd /home/Labmem/workspace/2
+Labmem@IBM5100:~/workspace/2$ make
+make -C /lib/modules/6.6.0-17-generic/build M=/home/Labmem/workspace/2 modules
+make[1]: 进入目录“/usr/src/linux-headers-6.6.0-17-generic”
+warning: the compiler differs from the one used to build the kernel
+  The kernel was built by: x86_64-linux-gnu-gcc (Openkylin 12.3.0-1ok3) 12.3.0
+  You are using:           gcc (Openkylin 12.3.0-1ok3) 12.3.0
+  CC [M]  /home/Labmem/workspace/2/deferred_work.o
+  MODPOST /home/Labmem/workspace/2/Module.symvers
+  CC  [M] /home/Labmem/workspace/2/deferred_work.mod.o
+  LD  [M] /home/Labmem/workspace/2/deferred_work.ko
+  BTF [M] /home/Labmem/workspace/2/deferred_work.ko
+Skipping BTF generation for /home/Labmem/workspace/2/deferred_work.ko due to unavailability of vmlinux
+make[1]: 离开目录“/usr/src/linux-headers-6.6.0-17-generic”
+Labmem@IBM5100:~/workspace/2$ sudo insmod deferred_work.ko
+[sudo] Labmem 的密码：        
+Labmem@IBM5100:~/workspace/2$ dmesg | tail -50
+[ 3044.725138] deferred work module init
+[ 3044.725155] work queue : 380
+[ 3044.725156] work queue : 381
+[ 3044.725157] work queue : 382
+[ 3044.725158] work queue : 383
+[ 3044.725159] work queue : 384
+[ 3044.725160] work queue : 385
+[ 3044.725160] work queue : 386
+[ 3044.725161] work queue : 387
+[ 3044.725162] work queue : 388
+[ 3044.725163] work queue : 389
+[ 3044.725250] Started kthread 380
+[ 3044.725316] Started kthread 381
+[ 3044.725369] Started kthread 382
+[ 3044.725425] Started kthread 383
+[ 3044.725474] Started kthread 384
+[ 3044.725514] Started kthread 385
+[ 3044.725581] Started kthread 386
+[ 3044.725629] Started kthread 387
+[ 3044.725669] Started kthread 388
+[ 3044.725717] Started kthread 389
+[ 3044.725718] All works and threads scheduled successfully
+[ 3044.726894] kthread : 387
+[ 3044.726900] kthread : 384
+[ 3044.726901] kthread : 381
+[ 3044.737891] kthread : 388
+[ 3044.737899] kthread : 385
+[ 3044.737902] kthread : 382
+[ 3044.746900] kthread : 389
+[ 3044.746907] kthread : 386
+[ 3044.746909] kthread : 383
+[ 3044.746911] kthread : 380
+[ 3050.095904] delayed work!
+Labmem@IBM5100:~/workspace/2$ sudo rmmod deferred_work
+Labmem@IBM5100:~/workspace/2$ dmesg | tail -50
+[ 3044.725161] work queue : 387
+[ 3044.725162] work queue : 388
+[ 3044.725163] work queue : 389
+[ 3044.725250] Started kthread 380
+[ 3044.725316] Started kthread 381
+[ 3044.725369] Started kthread 382
+[ 3044.725425] Started kthread 383
+[ 3044.725474] Started kthread 384
+[ 3044.725514] Started kthread 385
+[ 3044.725581] Started kthread 386
+[ 3044.725629] Started kthread 387
+[ 3044.725669] Started kthread 388
+[ 3044.725717] Started kthread 389
+[ 3044.725718] All works and threads scheduled successfully
+[ 3044.726894] kthread : 387
+[ 3044.726900] kthread : 384
+[ 3044.726901] kthread : 381
+[ 3044.737891] kthread : 388
+[ 3044.737899] kthread : 385
+[ 3044.737902] kthread : 382
+[ 3044.746900] kthread : 389
+[ 3044.746907] kthread : 386
+[ 3044.746909] kthread : 383
+[ 3044.746911] kthread : 380
+[ 3050.095904] delayed work!
+[ 3133.896075] Starting deferred work module cleanup...
+[ 3133.896080] Starting resource cleanup
+[ 3133.896125] kthread 380 stopped
+[ 3133.896141] Stopped thread 0
+[ 3133.896154] kthread 381 stopped
+[ 3133.896177] Stopped thread 1
+[ 3133.896182] kthread 382 stopped
+[ 3133.896191] Stopped thread 2
+[ 3133.896891] kthread 383 stopped
+[ 3133.896899] Stopped thread 3
+[ 3133.896912] kthread 384 stopped
+[ 3133.896920] Stopped thread 4
+[ 3133.896937] kthread 385 stopped
+[ 3133.897006] Stopped thread 5
+[ 3133.897011] kthread 386 stopped
+[ 3133.897020] Stopped thread 6
+[ 3133.897266] kthread 387 stopped
+[ 3133.897283] Stopped thread 7
+[ 3133.897287] kthread 388 stopped
+[ 3133.897298] Stopped thread 8
+[ 3133.897310] kthread 389 stopped
+[ 3133.897317] Stopped thread 9
+[ 3133.897320] Resource cleanup completed
+[ 3133.897320] All tasks completed successfully
+[ 3133.897321] deferred work module exit
+Labmem@IBM5100:~/workspace/2$ 
+

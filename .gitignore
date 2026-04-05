@@ -1,0 +1,66 @@
+# ==================== 1. 所有系统通用的垃圾文件（必加，不管什么项目都要忽略） ====================
+# Windows系统自动生成
+Thumbs.db
+*.tmp
+*.temp
+*.log
+*.swp
+*.swo
+*~
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+
+# macOS系统自动生成
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Linux系统临时文件
+*~
+.fuse_hidden*
+.directory
+.Trash-*
+.nfs*
+
+# ==================== 2. 所有主流IDE/编辑器的个人配置文件（必加，避免上传个人环境） ====================
+# VSCode
+.vscode/
+*.code-workspace
+
+# IntelliJ IDEA / PyCharm / CLion 等JetBrains全家桶
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# Visual Studio
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Xcode
+*.xcuserstate
+xcuserdata/
+
+# ==================== 3. 通用的临时文件、日志文件、压缩包（可选，建议加上） ====================
+# 日志文件
+*.log
+logs/
+
+# 压缩包（避免上传大体积压缩包，除非是项目必须的资源）
+*.zip
+*.rar
+*.7z
+*.tar.gz
+*.tar.bz2
+
+# 临时备份文件
+*.bak
+*.backup
+*.old

@@ -1,0 +1,80 @@
+/* src/layouts/layout-common.css */
+
+.app-layout {
+  height: 100vh;
+}
+
+.full-height-container {
+  height: 100%;
+}
+
+/* 顶部导航栏 - 通用样式 */
+.custom-header {
+  color: white;
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  height: 60px;
+  z-index: 100; /* 确保在最上层 */
+}
+
+.header-content {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.system-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+}
+
+.user-dropdown {
+  color: white;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 4px;
+  transition: background-color 0.3s;
+}
+
+.user-dropdown:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+}
+
+.username {
+    font-size: 14px;
+}
+
+/* 侧边栏 - 通用样式 */
+.custom-aside {
+  background-color: #ffffff;
+  border-right: 1px solid #ebeef5;
+  box-shadow: 2px 0 5px rgba(0, 0, 0, 0.05); /* 增加侧边栏阴影 */
+}
+
+.sidebar-menu {
+  border-right: none;
+  height: 100%;
+  padding-top: 10px;
+}
+
+/* 覆盖 Element Plus 默认样式，使其更紧凑 */
+.sidebar-menu :deep(.el-menu-item),
+.sidebar-menu :deep(.el-sub-menu__title) {
+    height: 44px;
+    line-height: 44px;
+}
+
+/* 主内容区 - 通用样式 */
+.custom-main {
+  padding: 15px;
+  background-color: #f0f2f5; 
+  overflow-y: auto; 
+}

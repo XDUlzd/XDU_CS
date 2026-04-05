@@ -1,0 +1,843 @@
+\documentclass[12pt, a4paper]{article}
+\usepackage[UTF8, heading=true]{ctex} % 支持中文
+\usepackage[left=2.5cm, right=2.5cm, top=3cm, bottom=3cm]{geometry} % 页面边距
+\usepackage{amsmath} % 数学公式
+\usepackage{graphicx} % 插入图片
+\usepackage{tikz} % 绘图宏包
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, calc}
+\usepackage{booktabs} % 三线表
+\usepackage{array}
+\usepackage{float} % 浮动体控制
+\usepackage{setspace} % 行距控制
+
+% ==================== 流程图样式定义 ====================
+\tikzstyle{startstop} = [rectangle, rounded corners, minimum width=4cm, minimum height=1cm, text centered, draw=black, fill=red!10, text width=4.5cm]
+\tikzstyle{io} = [trapezium, trapezium left angle=75, trapezium right angle=105, minimum width=4cm, minimum height=1cm, text centered, draw=black, fill=blue!10, text width=4.5cm]
+\tikzstyle{process} = [rectangle, minimum width=4.5cm, minimum height=1cm, text centered, draw=black, fill=orange!10, text width=5.5cm]
+\tikzstyle{decision} = [diamond, aspect=2.5, minimum width=4.5cm, minimum height=1cm, text centered, draw=black, fill=green!10, text width=3.5cm]
+\tikzstyle{arrow} = [thick,->,>=stealth]
+
+% ==================== 代码块排版配置 ====================
+\usepackage{listings}
+\usepackage{xcolor}
+
+\definecolor{mygreen}{rgb}{0,0.6,0}
+\definecolor{mygray}{rgb}{0.5,0.5,0.5}
+\definecolor{mymauve}{rgb}{0.58,0,0.82}
+
+\lstset{
+    language=C,
+    basicstyle=\ttfamily\small,        % 设置等宽小号字体
+    keywordstyle=\color{blue}\bfseries,% 关键字蓝色加粗
+    stringstyle=\color{mymauve},       % 字符串紫色
+    commentstyle=\color{mygreen}\itshape, % 注释绿色斜体
+    numbers=left,                      % 在左侧显示行号
+    numberstyle=\tiny\color{mygray},   % 行号字体和颜色
+    stepnumber=1,                      % 每行都显示行号
+    numbersep=10pt,                    % 行号与代码的距离
+    backgroundcolor=\color{white},     % 背景色
+    showspaces=false,                  % 不显示空格
+    showstringspaces=false,            % 字符串中不显示空格
+    showtabs=false,                    % 不显示制表符
+    frame=single,                      % 给代码加单线边框
+    rulecolor=\color{black},           % 边框颜色
+    tabsize=4,                         % Tab键宽度
+    captionpos=b,                      % 标题位置在底部
+    breaklines=true,                   % 自动换行
+    breakatwhitespace=false,           % 是否只在空格处换行
+    escapeinside={\%*}{*)},            % 允许在代码中使用 LaTeX 命令
+    morekeywords={u8, u16, Note}       % 增加自定义关键字高亮
+}
+
+\begin{document}
+\setstretch{1.5} % 设置正文行距1.5倍
+
+\begin{center}
+    {\Large \bfseries 实验：键盘电子乐器演奏程序设计}
+\end{center}
+\vspace{0.5cm}
+
+\section{实验目的}
+本课题的核心目的在于综合运用微机接口技术，设计并实现一个软硬结合的键盘电子乐器演奏系统。具体目的如下：
+\begin{itemize}
+    \item 了解并掌握利用 8253 定时器芯片的不同工作方式（如方式3方波发生器、方式0计数延时）产生不同音符频率及精确控制节拍的原理与编程方法。
+    \item 加深对计算机键盘扫描程序、ASCII码映射以及事件驱动架构下混合状态机执行过程的理解。
+    \item 掌握通过 8250 异步串行通信接口实现上下位机（8088目标机与PC端图形界面）之间的自定义协议数据交互与 UI 动画同步。
+    \item 初步掌握键盘电子乐器演奏程序的整体架构设计方法，并通过解决物理硬件死锁、串口缓冲区溢出等实际问题，提升底层硬件的排错与抗干扰设计能力。
+\end{itemize}
+
+\section{实验环境}
+本实验基于标准的微机接口实验平台开发与测试，具体软硬件配置如下：
+
+\subsection*{1. 硬件配置}
+\begin{itemize}
+    \item \textbf{核心计算平台}：宿主机一台（Pentium 4 或以上标准配置）。
+    \item \textbf{实验平台设备}：微机接口技术实验箱（包含 8250、8253、8255 芯片及蜂鸣器、RS232总线接口模块）。
+    \item \textbf{通信与连接设备}：ISA - PCI转接卡、RS-232 串行连接电缆、标准实验连接排线及导线。
+\end{itemize}
+
+\subsection*{2. 软件环境}
+\begin{itemize}
+    \item \textbf{操作系统平台}：Windows XP/2000/Win 7 或以上兼容平台。
+    \item \textbf{集成开发环境 (IDE)}：星研集成开发环境（包含底层的C语言/汇编编译器及目标机程序下载调试工具）。
+    \item \textbf{上位机交互软件}：星研平台配套的“琴键图形界面”专用通信程序（支持 3 字节协议的界面反馈与控制）。
+\end{itemize}
+
+\section{实验基本原理}
+本键盘电子乐器演奏系统是一个典型的软硬协同、事件驱动的闭环测控系统。其核心原理是利用微处理器的 I/O 端口控制外围定时/计数器芯片产生特定频率的方波信号以驱动蜂鸣器发声，并通过串行通信接口与上位机（PC端）实现状态同步。系统主要由发声与音调控制、节拍延时控制、上下位机通信联动、以及门控静音四个原理模块构成。
+
+\subsection{发声原理与音调控制 (8253 计数器 0)}
+音乐的本质是不同频率的声波组合。在微机系统中，利用 Intel 8253 定时/计数器芯片产生方波信号来驱动实验箱上的蜂鸣器发生共振，从而产生不同音调的声音。
+
+将 8253 的通道 0 设置为工作方式 3（方波发生器）。一首乐曲由若干音符组成，一个音符对应一个物理频率，通过向 8253 写入对应的计数初值即可产生该频率。计数初值的计算公式为：
+\begin{equation}
+    N = \frac{f_{in}}{f_{out}}
+\end{equation}
+其中，$f_{in}$ 为输入时钟频率，$f_{out}$ 为目标音符频率。
+
+实验箱为 8253 通道 0 提供的输入时钟频率为 1MHz。以 C 调中音 1 (Do) 为例，其标准物理频率为 523Hz。则其对应的 16 位计数初值为：$N = 1000000 \div 523 \approx 1912$（十六进制为 0x0778）。通过查表法，程序将所有音阶（低、中、高音）映射为对应的计数初值常量。
+
+不同调式决定了音阶的基准物理频率。当系统从 C 调切换至 D 调时，系统通过软件映射层，将原有琴键对应的物理频率整体向上平移两个半音（例如 D 调中音 1 的频率变为 587Hz，对应计数值变为 1703），而不需要改变乐曲原本的节拍属性。
+
+\subsection{节拍控制与硬件延时原理 (8253 计数器 1)}
+音符的演奏时间由节拍控制。为了避免C语言软件延时易被编译器优化、时间不精确的缺陷，本系统采用 8253 的通道 1 作为高精度的“硬件节拍器”。
+
+将通道 1 设置为工作方式 0（计数结束中断/软查询模式），该通道的输入时钟频率为 62.5kHz。假定一拍的标准时间为 1 秒。根据公式，倒数 1 秒需要的计数初值为 $62500 \times 1 = 62500$。因此，一拍的节拍常数为 62500，半拍（0.5 秒）的常数为 31250，0.25 拍的常数为 15625。
+
+发声开始时，CPU 将计算好的节拍初值写入通道 1 并启动倒数，随后利用软查询指令（发送 8253 锁存命令读取当前计数值）在一个 while 循环中不断轮询，直到计数值归零，从而实现绝对精确的节拍时长控制。
+
+\subsection{串行通信与混合状态机原理 (8250 UART)}
+系统通过 8250 异步串行通信接口实现 8088 目标机与 PC 端 UI 界面的双向通信与动画同步。串口通信波特率设定为 4800bps，数据格式为 8 个数据位，1 个停止位，偶校验。
+
+上位机软件与下位机之间采用 3 字节协议包。帧头为 0x55 和 0xAA。第三个字节代表指令内容：发送 0x01$\sim$0x15 代表对应琴键按下，发送 0x00 代表琴键恢复（抬起）。
+
+为了同时兼容键盘字母的直接敲击（如输入 'Q', 'W' 产生的单字节 ASCII 码）和 UI 界面的鼠标点击（3 字节协议包），程序设计了一个混合状态机：当串口收到首字节 0x55 时，进入延时探测分支，若后续跟有 0xAA，则解析为 UI 控制指令；若无，则按照常规 ASCII 字符映射处理。这种架构消除了通信协议与键盘输入的逻辑冲突。
+
+\subsection{软硬结合的门控与静音机制 (8255 并行接口)}
+发声的启停不仅受控于 8253，还需要 8255 可编程并行接口芯片作为“开关（门控信号）”进行物理干预。将 8255 设置为工作方式 0（基本输入输出），其 PC 端口的最低位 PC0 连接 8253 的 Gate 引脚，专门用于控制 8253 的启停状态。只有当 CPU 向 8255 写入指令使得 PC0 输出高电平时，声音才会发出；当需要产生相邻音符的“断奏（Articulation）”停顿感时，系统通过向 8253 写入无初值的控制字（保持 OUT0 物理引脚输出高电平），配合短暂的节拍延时，实现物理静音。
+
+\subsection{系统整体协同工作流程（结合实验电路图分析）}
+根据电路原理设计，整个系统的硬件数据流与控制链条串联如下：
+
+上位机（PC 端）发出的操作指令通过 RS232 接口进入，RXD 引脚将串行数据送入 8250 芯片的 SIN 端。8250 将其转为并行数据后，通过系统数据总线 (D0-D7) 被 8088 CPU 读取。CPU 解析出音调后，首先通过地址总线选中 8255，向其写入控制字，使得 8255 的 PC0 引脚输出高电平。由于 PC0 同时物理连接到了 8253 的 GATE0 和 GATE1 引脚，这等于同时“解锁”了发声定时器和节拍定时器。
+
+紧接着，CPU 选中 8253，将该音调的频率计数值写入数据端口。8253 的通道 0 在 1MHz 的外部时钟 CLK0 驱动下，通过 OUT0 引脚输出对应频率的方波信号，直接输入给 Buzzer 的 Ctrl 控制端使其发声。CPU 随后将节拍时长写入 8253 通道 1，在 62.5kHz 的 CLK1 驱动下开始倒计时。在此期间，CPU 通过 8250 的 SOUT 引脚将状态包发回至 PC 端的 TXD 线路，使得电脑屏幕上的琴键同步凹陷。节拍倒计时（即检测到8253的 OUT1 端口电平变化）结束后，CPU 再次控制 8255 将 PC0 拉低，同时向 PC 端发送恢复指令，完成闭环。
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[>=stealth, node distance=1.5cm and 2cm, font=\small]
+        % System Bus (粗蓝线)
+        \draw[ultra thick, blue!80!black] (0, 0) -- (0, -12.5);
+        \node[above] at (0, 0) {System Bus (Data, Addr, Ctrl)};
+
+        % ==================== 8250 UART ====================
+        \node[draw, rectangle, minimum width=2.8cm, minimum height=3.5cm] (u8250) at (4, -1.5) {};
+        \node[below] at (u8250.south) {\textbf{8250 UART}};
+        
+        % 8250 左侧引脚
+        \draw (0, -0.5) -- (u8250.west |- 0,-0.5) node[midway, above, scale=0.8] {D0-D7};
+        \node[right, scale=0.8] at (u8250.west |- 0,-0.5) {D0-D7};
+        
+        \draw (0, -1.2) -- (u8250.west |- 0,-1.2) node[midway, above, scale=0.8] {A0-A2};
+        \node[right, scale=0.8] at (u8250.west |- 0,-1.2) {A0-A2};
+        
+        \draw (0, -1.9) -- (u8250.west |- 0,-1.9) node[midway, above, scale=0.8] {$\overline{RD}, \overline{WR}$};
+        \node[right, scale=0.8] at (u8250.west |- 0,-1.9) {RD/WR};
+        
+        \draw (0, -2.6) -- (u8250.west |- 0,-2.6) node[midway, above, scale=0.8] {$\overline{CS4}$};
+        \node[right, scale=0.8] at (u8250.west |- 0,-2.6) {CS};
+        
+        % 8250 右侧引脚与 RS232
+        \node[draw, rectangle, minimum width=2cm, minimum height=1.5cm, align=center, fill=blue!5] (rs232) at (10, -1.5) {\textbf{RS232} \\ \textbf{Interface}};
+        
+        \node[left, scale=0.8] at (u8250.east |- 0,-1.0) {SIN};
+        \draw[<-] (u8250.east |- 0,-1.0) -- (rs232.west |- 0,-1.0) node[midway, above, scale=0.8] {RXD};
+        
+        \node[left, scale=0.8] at (u8250.east |- 0,-2.0) {SOUT};
+        \draw[->] (u8250.east |- 0,-2.0) -- (rs232.west |- 0,-2.0) node[midway, below, scale=0.8] {TXD};
+
+
+        % ==================== 8253 Timer ====================
+        \node[draw, rectangle, minimum width=2.8cm, minimum height=4.3cm] (u8253) at (4, -6.5) {};
+        \node[below] at (u8253.south) {\textbf{8253 Timer}};
+        
+        % 8253 左侧引脚
+        \draw (0, -5.5) -- (u8253.west |- 0,-5.5) node[midway, above, scale=0.8] {D0-D7};
+        \node[right, scale=0.8] at (u8253.west |- 0,-5.5) {D0-D7};
+        
+        \draw (0, -6.2) -- (u8253.west |- 0,-6.2) node[midway, above, scale=0.8] {A0-A1};
+        \node[right, scale=0.8] at (u8253.west |- 0,-6.2) {A0-A1};
+        
+        \draw (0, -6.9) -- (u8253.west |- 0,-6.9) node[midway, above, scale=0.8] {$\overline{RD}, \overline{WR}$};
+        \node[right, scale=0.8] at (u8253.west |- 0,-6.9) {RD/WR};
+        
+        \draw (0, -7.6) -- (u8253.west |- 0,-7.6) node[midway, above, scale=0.8] {$\overline{CS2}$};
+        \node[right, scale=0.8] at (u8253.west |- 0,-7.6) {CS};
+        
+        % 8253 右侧引脚与 Buzzer
+        \node[draw, rectangle, minimum width=1.5cm, minimum height=0.8cm, fill=red!5] (buzzer) at (10, -6.8) {\textbf{Buzzer}};
+        
+        \node[left, scale=0.8] at (u8253.east |- 0,-5.5) {CLK0};
+        \draw[<-] (u8253.east |- 0,-5.5) -- ++(2.5,0) node[right, scale=0.8] {1MHz Freq};
+        
+        \node[left, scale=0.8] at (u8253.east |- 0,-6.2) {GATE0};
+        
+        \node[left, scale=0.8] at (u8253.east |- 0,-6.9) {OUT0};
+        \draw[->] (u8253.east |- 0,-6.9) -- (buzzer.west |- 0,-6.9) node[midway, above, scale=0.8] {Ctrl};
+        
+        \node[left, scale=0.8] at (u8253.east |- 0,-7.6) {CLK1};
+        \draw[<-] (u8253.east |- 0,-7.6) -- ++(2.5,0) node[right, scale=0.8] {62.5kHz Freq};
+        
+        \node[left, scale=0.8] at (u8253.east |- 0,-8.3) {GATE1};
+
+
+        % ==================== 8255 PPI ====================
+        \node[draw, rectangle, minimum width=2.8cm, minimum height=3.5cm] (u8255) at (4, -11.5) {};
+        \node[below] at (u8255.south) {\textbf{8255 PPI}};
+        
+        % 8255 左侧引脚
+        \draw (0, -10.5) -- (u8255.west |- 0,-10.5) node[midway, above, scale=0.8] {D0-D7};
+        \node[right, scale=0.8] at (u8255.west |- 0,-10.5) {D0-D7};
+        
+        \draw (0, -11.2) -- (u8255.west |- 0,-11.2) node[midway, above, scale=0.8] {A0-A1};
+        \node[right, scale=0.8] at (u8255.west |- 0,-11.2) {A0-A1};
+        
+        \draw (0, -11.9) -- (u8255.west |- 0,-11.9) node[midway, above, scale=0.8] {$\overline{RD}, \overline{WR}$};
+        \node[right, scale=0.8] at (u8255.west |- 0,-11.9) {RD/WR};
+        
+        \draw (0, -12.6) -- (u8255.west |- 0,-12.6) node[midway, above, scale=0.8] {$\overline{CS3}$};
+        \node[right, scale=0.8] at (u8255.west |- 0,-12.6) {CS};
+        
+        % 8255 右侧引脚 (PC0 控制 GATE0 / GATE1，严格横平竖直)
+        \node[left, scale=0.8] at (u8255.east |- 0,-11.0) {PC0};
+        
+        % 从 PC0 出来，向右走一段，然后向上，在 GATE1 处打点，继续向上到 GATE0
+        \draw (u8255.east |- 0,-11.0) -- (6.5, -11.0); % 向右
+        \draw (6.5, -11.0) -- (6.5, -8.3); % 向上走到 GATE1 齐平
+        
+        % 分支到 GATE1
+        \fill (6.5, -8.3) circle (1.5pt); % 打点表示连接
+        \draw[->] (6.5, -8.3) -- (u8253.east |- 0,-8.3); 
+        
+        % 继续向上走到 GATE0
+        \draw (6.5, -8.3) -- (6.5, -6.2);
+        \draw[->] (6.5, -6.2) -- (u8253.east |- 0,-6.2);
+
+    \end{tikzpicture}
+    \caption{电子乐器接口原理及引脚连线图}
+\end{figure}
+
+\section{实验数据记录}
+为了实现 8088 目标机对物理发声频率的精准控制，以及与上位机界面琴键的准确映射，本实验建立了完整的频率、节拍与控制字数据字典。
+
+\subsection{节拍与延时计数初值映射表}
+本系统使用 8253 通道 1 作为硬件节拍器，其输入时钟频率为 62.5kHz。具体节拍时间常数如下：
+
+\begin{table}[H]
+    \centering
+    \caption{节拍常数映射表}
+    \vspace{0.2cm}
+    \begin{tabular}{llcc}
+        \toprule
+        \textbf{节拍类型} & \textbf{宏定义名称} & \textbf{物理时长 (秒)} & \textbf{8253 通道1计数初值} \\
+        \midrule
+        一拍 (四分音符) & \texttt{B\_1\_0} & 1.000 & 62500 \\
+        半拍 (八分音符) & \texttt{B\_0\_5} & 0.500 & 31250 \\
+        1/4拍 (十六分音符) & \texttt{B\_0\_25} & 0.250 & 15625 \\
+        断奏间隙 (物理静音) & \texttt{B\_GAP} & 0.050 & 3125 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{音阶、频率与琴键映射对照表}
+8253 通道 0 用于产生发声方波，输入时钟为 1MHz。表中 D 调频率相较于 C 调整体升高大二度（物理频率变大，计数初值变小）。
+
+\begin{table}[H]
+    \centering
+    \caption{频率与计数初值映射表}
+    \vspace{0.2cm}
+    \resizebox{\textwidth}{!}{
+    \begin{tabular}{ccccccc}
+        \toprule
+        \textbf{琴键编号} & \textbf{音区与音名} & \textbf{ASCII按键} & \textbf{C调频率(Hz)} & \textbf{C调计数值} & \textbf{D调频率(Hz)} & \textbf{D调计数值} \\
+        \midrule
+        1 & 低音 1 (Do) & Z & 262.0 & 3816 & 293.6 & 3405 \\
+        2 & 低音 2 (Re) & X & 287.0 & 3484 & 329.6 & 3034 \\
+        3 & 低音 3 (Mi) & C & 329.0 & 3039 & 369.9 & 2703 \\
+        4 & 低音 4 (Fa) & V & 349.0 & 2865 & 391.9 & 2551 \\
+        5 & 低音 5 (Sol)& B & 392.0 & 2551 & 440.0 & 2273 \\
+        6 & 低音 6 (La) & N & 440.0 & 2272 & 493.8 & 2025 \\
+        7 & 低音 7 (Si) & M & 494.0 & 2024 & 554.3 & 1804 \\
+        8 & 中音 1 (Do) & A & 523.0 & 1912 & 587.3 & 1703 \\
+        9 & 中音 2 (Re) & S & 575.0 & 1739 & 659.2 & 1517 \\
+        10 & 中音 3 (Mi) & D & 659.0 & 1517 & 740.0 & 1351 \\
+        11 & 中音 4 (Fa) & F & 698.0 & 1432 & 783.9 & 1276 \\
+        12 & 中音 5 (Sol)& G & 784.0 & 1275 & 880.0 & 1136 \\
+        13 & 中音 6 (La) & H & 880.0 & 1136 & 987.7 & 1012 \\
+        14 & 中音 7 (Si) & J & 988.0 & 1012 & 1108.7 & 902 \\
+        15 & 高音 1 (Do) & Q & 1046.0& 956 & 1174.6 & 851 \\
+        16 & 高音 2 (Re) & W & 1150.0& 869 & 1318.5 & 758 \\
+        17 & 高音 3 (Mi) & E & 1318.0& 758 & 1479.9 & 676 \\
+        18 & 高音 4 (Fa) & R & 1396.0& 716 & 1567.9 & 638 \\
+        19 & 高音 5 (Sol)& T & 1568.0& 637 & 1760.0 & 568 \\
+        20 & 高音 6 (La) & Y & 1760.0& 568 & 1975.5 & 506 \\
+        21 & 高音 7 (Si) & U & 1976.0& 506 & 2217.4 & 451 \\
+        \bottomrule
+    \end{tabular}}
+\end{table}
+
+\section{实验内容与软件实现过程}
+本系统的软件核心采用 C 语言编写，整体架构为基于主循环（Main Loop）的事件驱动（Event-Driven）模型。为实现高内聚、低耦合的设计，程序被划分为硬件初始化、混合通信解析、数据映射转换、物理时序控制四大模块。具体实现细节如下：
+
+\begin{enumerate}
+    \item \textbf{硬件底层初始化与端口配置} \\
+    系统上电后，首先对三大核心外围芯片（8250、8255、8253）进行控制字写入与工作模式设定：
+    \begin{itemize}
+        \item \textbf{8250 UART 初始化 (Init8250)}：
+        \begin{itemize}
+            \item 写入 \texttt{LCR = 0x83}（最高位 DLAB=1），开放波特率除数锁存器。
+            \item 向 \texttt{DLL} 写入 40（十进制），配置波特率为 4800bps。
+            \item 写入 \texttt{LCR = 0x1B}（二进制 00011011），配置数据格式为：8位数据位，1位停止位，偶校验（Even Parity）。
+            \item 写入 \texttt{ISR = 0x06} 启用芯片内部 FIFO 接收缓冲机制。
+        \end{itemize}
+        \item \textbf{8255 PPI 门控初始化}：
+        \begin{itemize}
+            \item 向控制寄存器（\texttt{COM\_8255}）写入 0x80，设置三个端口全部为工作方式 0（基本输出）。
+            \item 紧接着向 \texttt{PORT\_C} 写入 0x00。由于 PC0 物理连接至 8253 的 GATE 端口，此操作确保系统启动时处于严格的硬件静音状态。
+        \end{itemize}
+        \item \textbf{8253 定时/计数器初始化}：
+        \begin{itemize}
+            \item 向控制寄存器（\texttt{COM\_8253}）写入 0x36（二进制 00110110），配置通道 0 为工作方式 3（方波发生器），且读写格式为先低字节后高字节。此通道用于产生发声频率。
+            \item 向控制寄存器写入 0x70（二进制 01110000），配置通道 1 为工作方式 0（计数结束中断/软查询模式）。此通道用于精确的节拍延时。
+        \end{itemize}
+    \end{itemize}
+
+    \item \textbf{混合状态机与通信防冲突解析逻辑} \\
+    在 \texttt{main} 函数的主循环中，必须解决 PC 界面 3 字节协议（0x55 0xAA 0xXX）与普通键盘单字节 ASCII 码（如字母 U 的 ASCII 码也是 0x55）的指令重叠问题。程序通过构建带有超时检测的“混合状态机”来实现：
+    \begin{itemize}
+        \item \textbf{阻塞等待与首字节捕获}：程序在 \texttt{byte1 = Receive\_Byte()} 处挂起，等待用户输入。
+        \item \textbf{超时探测机制}：当 \texttt{byte1 == 0x55} 时，设定一个超时变量（ \texttt{timeout = 20000}）。在此循环内不断调用 \texttt{Is\_Data\_Ready()} 非阻塞查询 8250 的 LSR 状态寄存器最低位（DR位）。
+        \begin{itemize}
+            \item 如果在此期间收到 0xAA，则判定为上位机 UI 协议，标志位 \texttt{is\_ui\_cmd} 置 1，并继续读取真正的指令字节 \texttt{cmd}。
+            \item 如果超时递减归零仍未收到 0xAA，则判定为用户敲击了键盘的字母 U，将 \texttt{cmd} 赋值为 0x55，作为普通字符处理。
+        \end{itemize}
+        \item \textbf{指令路由分离}：对于系统控制指令（如切换调式的 C/D 键），为防止与代表音符的 ASCII 字符冲突，规定在本地终端模式下使用数字 1 切换 C调，使用数字 2 切换 D调，而 UI 界面的命令集则保持不变。
+    \end{itemize}
+
+    \item \textbf{音高频率的动态双向映射机制} \\
+    为了在不同调式下均能保持底层频率与上位机 UI 动画的同步，设计了严密的双层映射链路：
+    \begin{itemize}
+        \item \textbf{正向映射（发声过程）}：
+        \begin{itemize}
+            \item \textbf{统一键值}：无论是字母输入（经过 \texttt{LetterToKeyID} 转换）还是 UI 点击输入，统一归一化为 1$\sim$21 的标准琴键编号。
+            \item \textbf{调式隔离}：将琴键编号与当前调式状态（\texttt{current\_mode}）传入 \texttt{KeyIDToPitch} 函数。该函数内部通过查表，返回该调式下真实的 16 位 8253 计数初值。这一设计使调式逻辑与业务逻辑完全解耦。
+        \end{itemize}
+        \item \textbf{反向映射（自动播放过程）}：由于乐谱数组 \texttt{canon\_melody[]} 内部固化存储的是 C 调的绝对频率计数值，在自动播放时，程序先调用 \texttt{PitchToKeyID} 将绝对频率逆向解析为 1$\sim$21 的琴键编号用于向上位机发送 UI 动画指令，随后再通过正向映射计算出当前（可能已被切换为 D 调）的真实发声频率。
+    \end{itemize}
+
+    \item \textbf{硬件时序控制与“断奏”发声闭环} \\
+    音符的物理发声与停止遵循一套严苛的硬件时序，单次按键触发的操作链如下：
+    \begin{itemize}
+        \item \textbf{装载频率}：将 16 位频率计数值拆分（\texttt{pitch\_val \& 0xFF} 取低八位，\texttt{pitch\_val >> 8} 取高八位）依次写入 8253 的 \texttt{T0\_ADDR} 端口。
+        \item \textbf{启动与 UI 反馈}：向 8255 \texttt{PORT\_C} 写入 0x01（拉高 GATE），启动发声；同时调用 \texttt{Update\_PC\_UI(key\_id)} 向上位机发送 0x55 0xAA key\_id，使屏幕琴键凹陷。
+        \item \textbf{高精度延时轮询}：调用 \texttt{HardwareDelay(beat\_val)}。该函数将延时常数写入 8253 通道 1，并通过连续向控制端口发送锁存命令 0x40，读取并拼接计数值（\texttt{(high\_byte << 8) | low\_byte}）。当计数值归零时跳出轮询。
+        \item \textbf{高电平静音与断奏}：向 8253 控制口写入 0x36（但不装载初值），使 OUT0 物理引脚保持高电平，实现无电流底噪的静音。接着调用 \texttt{HardwareDelay(B\_GAP)} 制造 0.05 秒的物理间隙，形成清晰的断奏（Articulation）效果。
+        \item \textbf{总线清理与复位}：拉低 \texttt{PORT\_C} 关闭所有门控；向上位机发送 0x55 0xAA 0x00 抬起琴键；最后通过 \texttt{while(Is\_Data\_Ready()) \{ inportb(RHR); \}} 强制清空 8250 硬件接收 FIFO，防止用户长按导致的积压数据引发“长鸣死锁”。
+    \end{itemize}
+
+    \item \textbf{自动播放与并发中断机制}
+    \begin{itemize}
+        \item \texttt{AutoPlayCanon} 函数遍历乐谱数组提取音符。其核心在于循环内部加入了 \texttt{if (Is\_Data\_Ready()) goto cleanup\_and\_exit;} 的并发中断检测。
+        \item 这保证了在长达 20 秒的自动播放过程中，CPU 不会陷入绝对的“死等”状态。一旦用户在键盘或界面上发起任何操作，系统能在一拍之内迅速响应，立即拉低 GATE、复位 UI 并清空缓存，实现了程序的安全退出与高实时性。
+    \end{itemize}
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    % 使用 \resizebox 自适应页面宽度，保证无论怎么排列都不会超出边界
+    \resizebox{0.95\textwidth}{!}{
+    \begin{tikzpicture}[node distance=1.5cm and 2.5cm]
+        % 定义节点
+        \node (init) [startstop] {系统上电初始化\\(8250, 8253, 8255)};
+        \node (read) [io, below=0.8cm of init] {阻塞读取串口首字节};
+        \node (check55) [decision, below=0.8cm of read] {首字节为0x55?};
+        
+        \node (checkAA) [decision, right=2cm of check55] {超时内收到0xAA?};
+        
+        \node (asciicmd) [process, below=1.2cm of check55, xshift=-2.5cm] {解析为普通键盘\\ASCII 字符};
+        \node (uicmd) [process, below=1.2cm of checkAA] {解析为上位机 UI 指令};
+        
+        % 将后续节点居中放置在 asciicmd 和 uicmd 的中间偏下位置
+        \path (asciicmd) -- (uicmd) coordinate[midway] (mid);
+        \node (map) [process, below=1.2cm of mid] {输入归一化为 1$\sim$21 键值};
+        \node (pitch) [process, below=0.6cm of map] {结合当前调式查表获取\\真实频率计数值};
+        \node (play) [process, below=0.6cm of pitch] {8253装载频率，8255拉高门控发声，同步 UI};
+        \node (delay) [process, below=0.6cm of play] {8253通道1进行硬件节拍倒数轮询};
+        \node (mute) [process, below=0.6cm of delay] {8253高电平静音，断奏延时，恢复 UI 状态};
+        \node (flush) [process, below=0.6cm of mute] {清空接收缓冲 FIFO 区};
+
+        % 连线逻辑 (严格的横平竖直走线)
+        \draw [arrow] (init) -- (read);
+        \draw [arrow] (read) -- (check55);
+        
+        \draw [arrow] (check55) -- node[anchor=south] {是} (checkAA);
+        \draw [arrow] (check55.west) -| node[anchor=south east] {否} (asciicmd.north);
+        
+        \draw [arrow] (checkAA.south) -- node[anchor=east] {是} (uicmd.north);
+        % 从 checkAA 北面出发，向上走一段，然后向左直角转弯到 asciicmd 的北面，完全不交叉
+        \draw [arrow] (checkAA.north) -- ++(0, 0.6) node[above left, inner sep=2pt] {否(判定为字符U)} -| (asciicmd.north);
+        
+        % 汇合到归一化处理节点
+        \draw [arrow] (asciicmd.south) |- (map.west);
+        \draw [arrow] (uicmd.south) |- (map.east);
+        
+        \draw [arrow] (map) -- (pitch);
+        \draw [arrow] (pitch) -- (play);
+        \draw [arrow] (play) -- (delay);
+        \draw [arrow] (delay) -- (mute);
+        \draw [arrow] (mute) -- (flush);
+        
+        % 循环线 (从最底部经过左侧安全区域回到顶部，全程直角不交叉)
+        \draw [arrow] (flush.south) -- ++(0,-0.5) -| ([xshift=-1.5cm]asciicmd.west) |- (read.west);
+    \end{tikzpicture}
+    }
+    \caption{主程序状态机与发声控制流程图}
+\end{figure}
+
+\section{实验结果分析与排错纪实}
+
+\subsection{实验结果分析}
+经过不断的软硬件联调，本键盘电子乐器演奏系统成功实现了功能要求。系统能够稳定识别上位机图形界面的鼠标点击事件以及终端的键盘字母按击事件。按键响应迅速，几乎没有延迟与漏键现象。利用 8253 硬件定时器产生的方波频率较为精准，C调与D调的音频区分明显，符合乐理设定的物理计数值；1/4 拍、半拍等节拍时长控制误差小，断奏间隙清晰。在自动播放的过程中，上位机屏幕上的虚拟琴键能够与实验箱发出的实体音频保持正确的视觉联动，且在此期间可随时被中断信号安全终止。
+
+\subsection{核心排错与问题解决纪实}
+在系统开发与调试阶段，客观上遇到了几个典型的软硬件冲突问题，排错过程如下：
+
+\noindent\textbf{问题1：上位机通信反馈风暴导致系统假死与 UI 错位} \\
+\textbf{现象：}使用鼠标点击上位机界面琴键时，声音持续不断（长鸣），且屏幕上出现被点击琴键与其相邻琴键同时凹陷的异常视觉错位。\\
+\textbf{分析：}这是典型的“通信死锁”现象。上位机点击琴键时发出 0x55 0xAA 0xXX 指令，由于早期代码在接收后又盲目地将该指令回传给上位机，导致 UI 软件内部状态机混乱，引发二次触发。此外，8088 端的延时死等阻塞了对 0x00（按键松开）指令的接收。\\
+\textbf{解决：}在手动点击模式下，删除下位机的 \texttt{Update\_PC\_UI} 回传调用（将动画交由 UI 软件自理）；并在单次发声周期结束后，引入 \texttt{while(Is\_Data\_Ready()) \{ inportb(RHR); \}} 强制清空 8250 接收 FIFO 缓冲区，彻底丢弃积压的数据包。
+
+\vspace{1em}
+\noindent\textbf{问题2：8253 工作方式 0 低电平导致的蜂鸣器长鸣} \\
+\textbf{现象：}当节拍延时结束，程序向 8253 写入 0x30（工作方式0）试图静音时，蜂鸣器并未完全安静，而是持续发出低频噪音或长鸣。\\
+\textbf{分析：}根据 Intel 8253 芯片的技术规范，写入方式 0 控制字后，OUT0 引脚会被强行拉至低电平（0V）。由于实验箱蜂鸣器驱动电路为低电平触发（或带有源振荡），持续的低电平导致其一直导通。\\
+\textbf{解决：}将静音控制字修改为 0x36（工作方式3），但故意不装载 16 位计数值。此时 OUT0 引脚会被初始化并永久维持在高电平状态，成功使蜂鸣器电路截止，实现绝对物理静音。
+
+\vspace{1em}
+\noindent\textbf{问题3：混合输入流导致的 ASCII 码致命冲突} \\
+\textbf{现象：}在通过键盘终端输入时，按下高音 7 的对应按键 'U'，系统直接死机；按下 'C' 和 'D' 键，系统无法发声。\\
+\textbf{分析：}大写字母 'U' 的 ASCII 码正好为 0x55，与上位机 3 字节协议的帧头 0x55 发生物理碰撞。程序误将其视为协议包而陷入死等第二个字节 0xAA 的僵局；而 'C' 和 'D' 则被调式切换逻辑错误拦截。\\
+\textbf{解决：}重构串口接收逻辑，引入带有超时判定机制的“混合状态机”。收到 0x55 后若在极短周期内未收到 0xAA，则降级按普通 ASCII 字符 'U' 处理。同时，将键盘上的调式切换快捷键更改为数字 '1' 和 '2'，将按键使用权完全归还给音阶映射。
+
+\section{总结与心得体会}
+在本次《微机系统与应用》课程设计中，我完整地经历了一个基于 8088 微处理器及 8250、8253、8255 等经典外围芯片的测控系统开发全过程。从最初的理论构想，到最终在物理实验箱上利用串口通信成功与上位机联动奏响乐曲，这不仅是一次代码的堆砌，更是一次对计算机软硬件底层协同机制的深度重构。
+
+回顾整个开发与联调过程，我最大的感悟在于“软件逻辑必须建立在客观的硬件物理特性之上”。在以往的高级语言开发中，我们往往习惯于在理想的虚拟环境中构筑逻辑；但在微机接口技术中，这种思维极易碰壁。例如在处理蜂鸣器的“静音”问题时，起初单纯依靠软件逻辑切断延时并不能阻止蜂鸣器的长鸣，直到回归底层，查阅并利用了 8253 定时器在特定工作方式下输出高电平的物理特性，才从根本上截断了驱动电路。这种排错经历让我深刻认识到：优秀的底层控制程序，不仅要语法严密，更要绝对顺应微电子信号的客观规律。
+
+此外，本次实验锻炼了我对系统鲁棒性与通信协议的架构设计能力。在处理 RS232 串行通信时，面对 PC 端 UI 的 3 字节协议（0x55 0xAA XX）与本地键盘终端单字节 ASCII 码（如字母 'U' 恰好也是 0x55）发生的物理级碰撞，程序曾频繁陷入死锁。通过思考，我引入了带有超时探测机制的“混合状态机”，并在关键时序节点强制清空 8250 芯片的接收 FIFO 缓冲区，最终使得系统在多模输入的情况下保持健壮。这种从“死循环死等”向“事件驱动响应”的设计思维转变，是我获得的宝贵工程经验。
+
+最后，在此向指导本次课程设计的老师表达诚挚的感谢。在实验过程中，面对繁琐的硬件连线和底层代码调试时遇到的各种Bug，正是老师的耐心解答和指点，帮我理清了排错的思路，最终顺利完成了整个系统的联调。这次课设让我受益匪浅，不仅巩固了书本上的理论知识，更切实提升了我的动手实践与解决问题的能力。在此，再次感谢老师的辛勤付出，祝老师工作顺利，身体健康！
+
+\newpage
+\appendix
+\section*{附录：核心程序源代码}
+\addcontentsline{toc}{section}{附录：核心程序源代码}
+
+以下为本课题中键盘电子乐器演奏系统的完整 C 语言源程序。该版本包含了完整的硬件底层配置、防冲突混合状态机处理，以及音调与断奏节拍控制模块。
+
+\begin{lstlisting}[caption={键盘电子乐器演奏系统核心源程序 (C语言)}]
+extern void outportb(unsigned int, char);
+extern char inportb(unsigned int);
+
+#define u8  unsigned char
+#define u16 unsigned int
+
+// 8250 异步串行通信接口端口定义 
+#define RHR         0x240
+#define THR         0x240       
+#define DLL         0x240
+#define DLM         0x241
+#define ISR         0x242
+#define LCR         0x243
+#define LSR         0x245
+
+// 8253 定时/计数器端口定义 
+#define T0_ADDR     0x260       
+#define T1_ADDR     0x261       
+#define COM_8253    0x263       
+
+// 8255 可编程并行接口端口定义 
+#define PORT_C      0x252       
+#define COM_8255    0x253       
+
+// C调基础音阶频率对应的 8253 计数初值定义 (时钟 1MHz)
+#define P_0         0           
+#define P_L3        3039
+#define P_L4        2865
+#define P_L5        2551
+#define P_L6        2272
+#define P_L7        2024
+#define P_M1        1912
+#define P_M2        1739
+#define P_M3        1517
+#define P_M4        1432
+#define P_M5        1275
+#define P_M6        1136
+#define P_M7        1012
+#define P_H1        956
+#define P_H2        869
+#define P_H3        758
+#define P_H4        716
+#define P_H5        637
+#define P_H6        568
+#define P_H7        506
+
+// 节拍延时参数定义 (时钟 62.5kHz)
+#define B_1_0       62500       
+#define B_0_5       31250
+#define B_0_375     23438       
+#define B_0_25      15625
+#define B_0_125     7813      
+#define B_GAP       3125        // 物理静音间隙（用于产生断奏效果）
+
+typedef struct {
+    u16 pitch;
+    u16 beat;
+} Note;
+
+// 《茉莉花》乐谱数据 (结构体包含：发声频率计数值, 节拍延时计数值)
+Note jasmine_melody[] = {
+    {P_M3, B_0_5},   {P_M3, B_0_25},  {P_M5, B_0_25},  {P_M6, B_0_25},
+    {P_H1, B_0_25},  {P_H1, B_0_25},  {P_M6, B_0_25},  {P_M5, B_0_5}, 
+    {P_M5, B_0_25},  {P_M6, B_0_25},  {P_M5, B_1_0},
+
+    {P_M3, B_0_5},   {P_M3, B_0_25},  {P_M5, B_0_25},  {P_M6, B_0_25}, 
+    {P_H1, B_0_25},  {P_H1, B_0_25},  {P_M6, B_0_25},  {P_M5, B_0_5}, 
+    {P_M5, B_0_25},  {P_M6, B_0_25},  {P_M5, B_1_0},
+
+    {P_M5, B_0_5},   {P_M5, B_0_5},   {P_M5, B_0_5},   {P_M3, B_0_25}, 
+    {P_M5, B_0_25},  {P_M6, B_0_5},   {P_M6, B_0_5},   {P_M5, B_1_0},
+
+    {P_M3, B_0_5},   {P_M2, B_0_25},  {P_M3, B_0_25},  {P_M5, B_0_5}, 
+    {P_M3, B_0_25},  {P_M2, B_0_25},  {P_M1, B_0_5},   {P_M1, B_0_25}, 
+    {P_M2, B_0_25},  {P_M1, B_0_5},
+
+    {P_M3, B_0_25},  {P_M2, B_0_25},  {P_M1, B_0_25},  {P_M3, B_0_25}, 
+    {P_M2, B_0_375 + B_0_375},        {P_M3, B_0_25},  {P_M5, B_0_5}, 
+    {P_M6, B_0_25},  {P_H1, B_0_25},  {P_M5, B_1_0},
+
+    {P_M2, B_0_5},   {P_M3, B_0_25},  {P_M5, B_0_25},  {P_M2, B_0_25}, 
+    {P_M3, B_0_25},  {P_M1, B_0_25},  {P_L6, B_0_25},  {P_L5, B_1_0}, 
+    {P_L6, B_0_5},   {P_M1, B_0_5},
+
+    {P_M2, B_0_375 + B_0_375},        {P_M3, B_0_25},  {P_M1, B_0_25}, 
+    {P_M2, B_0_5},   {P_M1, B_0_25},  {P_L6, B_0_25},  {P_L5, B_1_0}, 
+    {P_L5, B_1_0}
+};
+
+void Init8250()
+{
+    outportb(ISR, 0x06);
+    outportb(LCR, 0x83);        
+    outportb(DLL, 40);          
+    outportb(DLM, 0x00);
+    outportb(LCR, 0x1B);
+}
+
+u8 Is_Data_Ready()
+{
+    return (inportb(LSR) & 0x01);
+}
+
+u8 Receive_Byte()
+{
+    while (!Is_Data_Ready()) {;}
+    return inportb(RHR);
+}
+
+void Send_Byte(u8 data)
+{
+    while ((inportb(LSR) & 0x20) == 0) {;}
+    outportb(THR, data);
+}
+
+void Update_PC_UI(u8 key_id)
+{
+    Send_Byte(0x55);
+    Send_Byte(0xAA);
+    Send_Byte(key_id);
+}
+
+// 将 ASCII 字母输入转换为标准的按键编号 (1-21)
+u8 LetterToKeyID(u8 key)
+{
+    switch(key) {
+        // 低音区
+        case 'z': case 'Z': return 1;
+        case 'x': case 'X': return 2;
+        case 'c': case 'C': return 3;
+        case 'v': case 'V': return 4;
+        case 'b': case 'B': return 5;
+        case 'n': case 'N': return 6;
+        case 'm': case 'M': return 7;
+        // 中音区
+        case 'a': case 'A': return 8;
+        case 's': case 'S': return 9;
+        case 'd': case 'D': return 10;
+        case 'f': case 'F': return 11;
+        case 'g': case 'G': return 12;
+        case 'h': case 'H': return 13;
+        case 'j': case 'J': return 14;
+        // 高音区
+        case 'q': case 'Q': return 15;
+        case 'w': case 'W': return 16;
+        case 'e': case 'E': return 17;
+        case 'r': case 'R': return 18;
+        case 't': case 'T': return 19;
+        case 'y': case 'Y': return 20;
+        case 'u': case 'U': return 21;
+        default: return 0; // 无效按键
+    }
+}
+
+// 根据当前调式 (C调或D调) 将按键编号映射为物理发声频率计数值
+u16 KeyIDToPitch(u8 key_id, u8 mode)
+{
+    if (mode == 'C' || mode == 'c') 
+    {
+        switch(key_id) {
+            case 1: return 3816; case 2: return 3484; case 3: return 3039;
+            case 4: return 2865; case 5: return 2551; case 6: return 2272; case 7: return 2024;
+            case 8: return 1912; case 9: return 1739; case 10: return 1517;
+            case 11: return 1432; case 12: return 1275; case 13: return 1136; case 14: return 1012;
+            case 15: return 956; case 16: return 869; case 17: return 758;
+            case 18: return 716; case 19: return 637; case 20: return 568; case 21: return 506;
+            default: return 0;
+        }
+    } 
+    else if (mode == 'D' || mode == 'd') 
+    {
+        // 频率按照 D调大二度整体升高，计数值相应减小
+        switch(key_id) {
+            case 1: return 3405; case 2: return 3034; case 3: return 2703;
+            case 4: return 2551; case 5: return 2273; case 6: return 2025; case 7: return 1804;
+            case 8: return 1703; case 9: return 1517; case 10: return 1351;
+            case 11: return 1276; case 12: return 1136; case 13: return 1012; case 14: return 902;
+            case 15: return 851;  case 16: return 758; case 17: return 676;
+            case 18: return 638;  case 19: return 568;  case 20: return 506;  case 21: return 451;
+            default: return 0;
+        }
+    }
+    return 0;
+}
+
+// 将固定的 C 调发声计数值反向映射为 UI 界面琴键编号 (1-21)
+u8 PitchToKeyID(u16 pitch)
+{
+    switch(pitch) {
+        case 3816: return 1; case 3484: return 2; case 3039: return 3;
+        case 2865: return 4; case 2551: return 5; case 2272: return 6; case 2024: return 7;
+        case 1912: return 8; case 1739: return 9; case 1517: return 10;
+        case 1432: return 11; case 1275: return 12; case 1136: return 13; case 1012: return 14;
+        case 956: return 15; case 869: return 16; case 758: return 17;
+        case 716: return 18; case 637: return 19; case 568: return 20; case 506: return 21;
+        default: return 0;
+    }
+}
+
+// 基于 8253 通道 1 的硬件高精度延时函数
+void HardwareDelay(u16 beat_count)
+{
+    u8 low_byte, high_byte;
+    u16 current_beat;
+    
+    outportb(COM_8253, 0x70);
+    outportb(T1_ADDR, beat_count & 0xFF);
+    outportb(T1_ADDR, beat_count >> 8);
+
+    while (1)
+    {
+        outportb(COM_8253, 0x40);
+        low_byte = inportb(T1_ADDR);
+        high_byte = inportb(T1_ADDR);
+        current_beat = (high_byte << 8) | low_byte;
+        if (current_beat == 0 || current_beat > beat_count) break;
+    }
+}
+
+// 自动播放引擎
+void AutoPlayMelody(u8 current_mode)
+{
+    int i;
+    int len = sizeof(jasmine_melody) / sizeof(Note);
+    u8 ui_key;
+    u16 actual_pitch;
+
+    outportb(PORT_C, 0x01);
+    for (i = 0; i < len; i++) 
+    {
+        // 并发中断检测：若播放途中检测到按键，立刻退出
+        if (Is_Data_Ready()) 
+        {
+            goto cleanup_and_exit;
+        }
+
+        if (jasmine_melody[i].pitch == P_0) 
+        {
+            outportb(COM_8253, 0x36);
+            Update_PC_UI(0x00); 
+        } 
+        else 
+        {
+            // 严格按照当前调式 (current_mode) 进行转调处理
+            ui_key = PitchToKeyID(jasmine_melody[i].pitch);
+            actual_pitch = KeyIDToPitch(ui_key, current_mode);
+
+            outportb(COM_8253, 0x36);
+            outportb(T0_ADDR, actual_pitch & 0xFF);
+            outportb(T0_ADDR, actual_pitch >> 8);
+
+            Update_PC_UI(ui_key); // 向 UI 发送准确的按键编号
+        }
+
+        HardwareDelay(jasmine_melody[i].beat);
+
+        outportb(COM_8253, 0x36);
+        Update_PC_UI(0x00);
+        HardwareDelay(B_GAP); 
+    }
+
+cleanup_and_exit:
+    outportb(PORT_C, 0x00);
+    Update_PC_UI(0x00);
+    while (Is_Data_Ready()) 
+    {
+        inportb(RHR);
+    }
+}
+
+void main()
+{
+    u8 byte1, byte2, cmd, key_id;
+    u16 pitch_val;
+    u16 beat_val = B_0_5;       
+    u8 current_mode = 'C';      // 系统默认以 C 调启动
+    u8 is_ui_cmd;
+    u16 timeout;
+
+    Init8250();
+
+    outportb(COM_8255, 0x80);
+    outportb(PORT_C, 0x00);     
+
+    outportb(COM_8253, 0x36);   
+    outportb(COM_8253, 0x70);
+    
+    while (1)
+    {
+        byte1 = Receive_Byte();
+        key_id = 0;
+        is_ui_cmd = 0;
+        
+        // 混合状态机：通过超时探测机制区分 UI 协议流与键盘 ASCII 字符流
+        if (byte1 == 0x55) 
+        {
+            timeout = 20000; 
+            while (timeout--)
+            {
+                if (Is_Data_Ready())
+                {
+                    byte2 = inportb(RHR);
+                    if (byte2 == 0xAA)
+                    {
+                        is_ui_cmd = 1;
+                        cmd = Receive_Byte(); // 获取 UI 控制指令
+                    }
+                    break;
+                }
+            }
+        }
+        
+        // 若未收到 0xAA，说明是由用户直接敲击了字母 'U' (ASCII 为 0x55)
+        if (!is_ui_cmd) 
+        {
+            cmd = byte1;
+        }
+
+        // 命令路由分离执行
+        if (is_ui_cmd)
+        {
+            if (cmd == 'p' || cmd == 'P') {
+                AutoPlayMelody(current_mode);
+                continue; 
+            }
+            else if (cmd == 'c' || cmd == 'C') {
+                current_mode = 'C';
+                continue;
+            }
+            else if (cmd == 'd' || cmd == 'D') {
+                current_mode = 'D';
+                continue;
+            }
+            else if (cmd >= 1 && cmd <= 21) {
+                key_id = cmd; // 来自 UI 协议的数字序号输入
+            }
+        }
+        else 
+        {
+            if (cmd == 'p' || cmd == 'P') {
+                AutoPlayMelody(current_mode);
+                continue; 
+            }
+            // 终端下使用数字 1 和 2 切换调式，规避字母冲突
+            else if (cmd == '1') {
+                current_mode = 'C';
+                continue;
+            }
+            else if (cmd == '2') {
+                current_mode = 'D';
+                continue;
+            }
+            else {
+                key_id = LetterToKeyID(cmd); // 将 ASCII 字符映射为键值
+            }
+        }
+
+        // 有效按键处理 (确保 C/D 调式的严格物理隔离)
+        if (key_id >= 1 && key_id <= 21) 
+        {
+            pitch_val = KeyIDToPitch(key_id, current_mode);
+            if (pitch_val == 0) continue; 
+
+            // 基于当前转调后的真实频率发声
+            outportb(COM_8253, 0x36);
+            outportb(T0_ADDR, pitch_val & 0xFF);
+            outportb(T0_ADDR, pitch_val >> 8);
+            
+            outportb(PORT_C, 0x01);
+            
+            // 向 UI 发送准确的按键编号以同步界面动画
+            Update_PC_UI(key_id);
+
+            HardwareDelay(beat_val);
+
+            // 硬件强制静音与断奏延时
+            outportb(COM_8253, 0x36); 
+            HardwareDelay(B_GAP);
+            outportb(PORT_C, 0x00);
+            
+            // 恢复界面按键的图形状态
+            Update_PC_UI(0x00);
+            
+            // 清空硬件接收缓冲区，防止连续点击造成死锁
+            while (Is_Data_Ready()) 
+            {
+                inportb(RHR);
+            }
+        }
+    }
+}
+\end{lstlisting}
+
+\end{document}
+

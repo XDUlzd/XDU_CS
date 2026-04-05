@@ -1,0 +1,88 @@
+-- Copyright (C) 1991-2009 Altera Corporation
+-- Your use of Altera Corporation's design tools, logic functions 
+-- and other software and tools, and its AMPP partner logic 
+-- functions, and any output files from any of the foregoing 
+-- (including device programming or simulation files), and any 
+-- associated documentation or information are expressly subject 
+-- to the terms and conditions of the Altera Program License 
+-- Subscription Agreement, Altera MegaCore Function License 
+-- Agreement, or other applicable license agreement, including, 
+-- without limitation, that your use is for the sole purpose of 
+-- programming logic devices manufactured by Altera and sold by 
+-- Altera or its authorized distributors.  Please refer to the 
+-- applicable agreement for further details.
+
+-- Quartus II generated Memory Initialization File (.mif)
+
+WIDTH=24;
+DEPTH=64;
+
+ADDRESS_RADIX=OCT;
+DATA_RADIX=HEX;
+
+CONTENT BEGIN
+	000  :   018108;
+	001  :   01ED82;
+	002  :   00C050;
+	003  :   00A004;
+	004  :   00E0A0;
+	005  :   00E006;
+	006  :   00A007;
+	007  :   00E0A0;
+	010  :   01ED8A;
+	011  :   01ED8C;
+	012  :   00A008;
+	013  :   008001;
+	014  :   062009;
+	015  :   00A00E;
+	016  :   01B60F;
+	017  :   009001;
+	020  :   01ED83;
+	021  :   01ED85;
+	022  :   01ED8D;
+	023  :   01EDA6;
+	024  :   001001;
+	025  :   030401;
+	026  :   018016;
+	027  :   3D9A01;
+	030  :   019201;
+	031  :   01A22A;
+	032  :   03B22C;
+	033  :   01A232;
+	034  :   01E633;
+	035  :   01E60F;
+	036  :   00EDB9;
+	037  :   01A626;
+	040  :   009001;
+	041  :   028401;
+	042  :   01DB81;
+	043  :   0180E4;
+	044  :   018001;
+	045  :   95AAA0;
+	046  :   019A27;
+	047  :   01E628;
+	050  :   00D001;
+	051  :   95AAA0;
+	052  :   01B42B;
+	053  :   959B41;
+	054  :   01A42D;
+	055  :   65AB6E;
+	056  :   0D9A01;
+	057  :   01AA30;
+	060  :   0D8171;
+	061  :   959B41;
+	062  :   019A01;
+	063  :   028435;
+	064  :   F9DB81;
+	065  :   01A637;
+	066  :   0D9A01;
+	067  :   F19A01;
+	070  :   019801;
+	071  :   00B03A;
+	072  :   01E63B;
+	073  :   028C3C;
+	074  :   01A63D;
+	075  :   F19A3E;
+	076  :   ACD001;
+	077  :   000000;
+END;
